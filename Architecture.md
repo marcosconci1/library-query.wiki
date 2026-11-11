@@ -6,18 +6,24 @@ them is plain function calls, no queue, no service.
 
 ```mermaid
 flowchart LR
-    F["Files on disk"] -->|"extract: page numbers for PDF and EPUB"| C["Chunks with page anchors where available"]
+    F["Files on disk"] -->|"extract: page anchors for PDF, section anchors for EPUB"| C["Chunks with source anchors where available"]
     C -->|"embed: configured endpoint"| Q["Qdrant collection"]
     Q -->|"query: ranked passages"| R["Places: doc · page · passage"]
 ```
 
 ## Extraction and identity
 
-`extract.py` reads each supported file into pages. PDFs go through
-PyMuPDF, so every chunk keeps the page number it was extracted from
-(counted from 1 in the file). EPUBs use the same extractor. Markdown and
-plain text carry no page number; timestamped transcript headings in
-Markdown are split into separate blocks.
+`extract.py` reads each supported file into source-anchored blocks. PDFs
+go through PyMuPDF, so every chunk keeps the page range it was extracted
+from (counted from 1 in the file), plus the outline section path. When a
+PDF declares a real page-label scheme (front matter numbered in roman,
+say), the chunk also keeps the printed page label; a PDF that just
+numbers every page with its own index gets no printed label, because it
+adds nothing. EPUBs go through PyMuPDF too, but they have no pages: a
+chunk keeps the section number in the spine instead, and queries report
+`section N` rather than a page. Markdown and plain text carry no anchor;
+timestamped transcript headings in Markdown are split into separate
+blocks.
 
 `ledger.py` gives every document a stable identity: a SHA-256 content
 hash. The identity is `doc_<hash>`, and the path is just the document's
